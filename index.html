@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical Report Restructuring Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+        }
+        .drop-zone {
+            border: 2px dashed #cbd5e1; /* slate-300 */
+            transition: all 0.3s ease;
+        }
+        .drop-zone-over {
+            border-color: #3b82f6; /* blue-500 */
+            background-color: #eff6ff; /* blue-50 */
+        }
+        .table-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+    <div class="w-full max-w-5xl mx-auto p-4 md:p-8">
+        <div class="bg-white rounded-2xl shadow-lg p-8">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-slate-800">Medical Report Restructuring Tool</h1>
+                <p class="text-slate-500 mt-2">Upload your unstructured Excel report to convert it into a clean, analytics-ready CSV file.</p>
+            </header>
+
+            <!-- File Upload Section -->
+            <section id="uploadSection">
+                <div id="dropZone" class="drop-zone rounded-xl p-8 text-center bg-slate-50 cursor-pointer">
+                    <input type="file" id="fileInput" class="hidden" accept=".xlsx, .xls, .csv">
+                    <div class="flex flex-col items-center justify-center space-y-4">
+                        <svg class="w-12 h-12 text-slate-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                        </svg>
+                        <p class="text-slate-600 font-medium">Drag & drop your Excel file here</p>
+                        <p class="text-slate-500 text-sm">or</p>
+                        <button type="button" id="browseButton" class="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors">Browse File</button>
+                        <p id="fileName" class="text-slate-500 text-sm mt-2"></p>
+                    </div>
+                </div>
+                <div class="text-center mt-6">
+                    <button id="processButton" class="w-full md:w-auto px-8 py-3 bg-blue-600 text-white rounded-lg font-semibold text-lg hover:bg-blue-700 transition-all shadow-md hover:shadow-lg disabled:bg-slate-400 disabled:cursor-not-allowed disabled:shadow-none" disabled>
+                        Process File
+                    </button>
+                </div>
+            </section>
+
+            <!-- Loading Spinner -->
+            <div id="loader" class="hidden text-center my-8">
+                <div class="flex items-center justify-center space-x-2">
+                    <svg class="animate-spin h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <p class="text-slate-600 text-lg">Processing your data...</p>
+                </div>
+            </div>
+            
+            <!-- Status Message -->
+            <div id="statusMessage" class="hidden text-center my-4 p-4 rounded-lg"></div>
+
+            <!-- Results Section -->
+            <section id="resultsSection" class="hidden">
+                <div class="text-center mb-6">
+                    <h2 class="text-2xl font-bold text-slate-800">Processing Complete!</h2>
+                    <p class="text-slate-500 mt-1">Your data has been restructured. Preview it below or download the CSV.</p>
+                </div>
+                <div class="flex flex-col md:flex-row gap-4 justify-center items-center mb-6">
+                    <button id="downloadButton" class="w-full md:w-auto px-8 py-3 bg-green-600 text-white rounded-lg font-semibold text-lg hover:bg-green-700 transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2">
+                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5">
+                            <path d="M10.75 2.75a.75.75 0 00-1.5 0v8.614L6.295 8.235a.75.75 0 10-1.09 1.03l4.25 4.5a.75.75 0 001.09 0l4.25-4.5a.75.75 0 00-1.09-1.03l-2.955 3.129V2.75z" />
+                            <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
+                         </svg>
+                        Download CSV
+                    </button>
+                    <button id="startOverButton" class="w-full md:w-auto px-6 py-2 bg-slate-200 text-slate-700 rounded-lg font-semibold hover:bg-slate-300 transition-colors">Start Over</button>
+                </div>
+
+                <div class="table-container border border-slate-200 rounded-lg bg-white">
+                    <table class="w-full text-sm text-left text-slate-500">
+                        <thead id="tableHeader" class="text-xs text-slate-700 uppercase bg-slate-50 sticky top-0"></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+
+<script>
+    // DOM Elements
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const browseButton = document.getElementById('browseButton');
+    const fileNameDisplay = document.getElementById('fileName');
+    const processButton = document.getElementById('processButton');
+    const loader = document.getElementById('loader');
+    const statusMessage = document.getElementById('statusMessage');
+    const uploadSection = document.getElementById('uploadSection');
+    const resultsSection = document.getElementById('resultsSection');
+    const downloadButton = document.getElementById('downloadButton');
+    const startOverButton = document.getElementById('startOverButton');
+    const tableHeader = document.getElementById('tableHeader');
+    const tableBody = document.getElementById('tableBody');
+
+    let uploadedFile = null;
+    let structuredData = [];
+
+    // Event Listeners
+    browseButton.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => handleFileSelect(e.target.files));
+    
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('drop-zone-over');
+    });
+    
+    dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('drop-zone-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('drop-zone-over');
+        const files = e.dataTransfer.files;
+        handleFileSelect(files);
+    });
+    
+    dropZone.addEventListener('click', () => {
+        if (!uploadedFile) {
+            fileInput.click();
+        }
+    });
+
+    processButton.addEventListener('click', processFile);
+    downloadButton.addEventListener('click', downloadCSV);
+    startOverButton.addEventListener('click', resetUI);
+
+    function handleFileSelect(files) {
+        if (files.length > 0) {
+            uploadedFile = files[0];
+            fileNameDisplay.textContent = uploadedFile.name;
+            processButton.disabled = false;
+            hideStatus();
+        }
+    }
+
+    function showStatus(message, isError = false) {
+        statusMessage.textContent = message;
+        statusMessage.className = `my-4 p-4 rounded-lg text-center ${isError ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`;
+        statusMessage.classList.remove('hidden');
+    }
+
+    function hideStatus() {
+        statusMessage.classList.add('hidden');
+    }
+
+    function processFile() {
+        if (!uploadedFile) {
+            showStatus('Please select a file first.', true);
+            return;
+        }
+
+        uploadSection.classList.add('hidden');
+        loader.classList.remove('hidden');
+        hideStatus();
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const data = new Uint8Array(event.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+                structuredData = parseReportDataV5(jsonData);
+
+                if (structuredData.length === 0) {
+                    showStatus('Could not find any processable data in the file. Please check the file format and content.', true);
+                    loader.classList.add('hidden');
+                    uploadSection.classList.remove('hidden');
+                    return;
+                }
+                
+                displayResults();
+            } catch (error) {
+                console.error('Error processing file:', error);
+                showStatus('An error occurred while processing the file. Make sure it is a valid Excel or CSV file and not corrupted.', true);
+                resetUI();
+            } finally {
+                loader.classList.add('hidden');
+            }
+        };
+        reader.onerror = function() {
+            showStatus('Failed to read the file.', true);
+            resetUI();
+        };
+        reader.readAsArrayBuffer(uploadedFile);
+    }
+    
+    function parseCurrency(value) {
+        if (value === null || value === undefined) return "";
+        if (typeof value === 'number') return value;
+        if (typeof value !== 'string') return "";
+        
+        const cleaned = value.replace(/[\$,]/g, '').trim();
+        if (cleaned.startsWith('(') && cleaned.endsWith(')')) {
+            return -parseFloat(cleaned.substring(1, cleaned.length - 1));
+        }
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? "" : num;
+    }
+    
+    // ** FINAL DYNAMIC PARSING LOGIC V5 **
+    function parseReportDataV5(rows) {
+        const data = [];
+        let currentPatientInfo = {};
+        let headerMap = {};
+
+        const headerRowIndex = rows.findIndex(row => row.some(cell => typeof cell === 'string' && cell.toLowerCase().includes('date of service')));
+        if (headerRowIndex === -1) {
+            console.error("Could not find header row.");
+            return [];
+        }
+        
+        const headerRow = rows[headerRowIndex];
+        headerRow.forEach((cell, index) => {
+            if (typeof cell === 'string' && cell.trim() !== '') {
+                headerMap[cell.trim().toLowerCase()] = index;
+            }
+        });
+        
+        // --- Smarter helper function to find a value by locating its keyword label ---
+        const findValueByKeyword = (row, keyword) => {
+            const keywordLower = keyword.toLowerCase().replace(':', '');
+            const cellIndex = row.findIndex(c => typeof c === 'string' && c.toLowerCase().includes(keywordLower));
+            
+            if (cellIndex === -1) return '';
+
+            // Case 1: Keyword and value are in the same cell (e.g., "Patient: John Doe")
+            const cellText = row[cellIndex];
+            const potentialValue = cellText.replace(new RegExp(keyword, 'i'), '').replace(':', '').trim();
+            if (potentialValue) {
+                return potentialValue;
+            }
+
+            // Case 2: Value is in a cell to the right, skipping blanks
+            let valueIndex = cellIndex + 1;
+            while (valueIndex < row.length) {
+                const nextCell = row[valueIndex];
+                if (nextCell !== "" && nextCell !== null && nextCell !== undefined) {
+                    return String(nextCell).trim();
+                }
+                valueIndex++;
+            }
+            return '';
+        };
+
+        for (let i = headerRowIndex + 1; i < rows.length; i++) {
+            const row = rows[i];
+            if (row.every(cell => cell === "" || cell === null)) continue;
+            
+            const rowAsString = row.join(' ').toLowerCase();
+            if (rowAsString.includes('sub total') || rowAsString.includes('page:')) continue;
+
+            if (row.some(c => typeof c === 'string' && c.toLowerCase().startsWith('patient:'))) {
+                currentPatientInfo = {}; // New patient, reset
+                currentPatientInfo.Patient_Name = findValueByKeyword(row, 'Patient:');
+                currentPatientInfo.Patient_ID = findValueByKeyword(row, 'Patient ID:');
+                currentPatientInfo.Sex = findValueByKeyword(row, 'Sex:');
+                currentPatientInfo.DOB = findValueByKeyword(row, 'DOB:');
+                continue;
+            }
+            
+            if (row.some(c => typeof c === 'string' && c.toLowerCase().startsWith('insurance:'))) {
+                currentPatientInfo.Insurance = findValueByKeyword(row, 'Insurance:');
+                currentPatientInfo.Provider = findValueByKeyword(row, 'Provider:');
+                currentPatientInfo.Office = findValueByKeyword(row, 'Office:');
+                continue;
+            }
+
+            const dosIndex = headerMap['date of service'];
+            const cptIndex = headerMap['cpt'];
+            const dateOfService = (dosIndex !== undefined && row[dosIndex]) ? String(row[dosIndex]).trim() : '';
+            const cptCode = (cptIndex !== undefined && row[cptIndex]) ? String(row[cptIndex]).trim() : '';
+            
+            if (/\d{1,2}\/\d{1,2}\/\d{4}/.test(dateOfService) && cptCode) {
+                const serviceLine = {
+                    ...currentPatientInfo,
+                    Date_of_Service: dateOfService,
+                    POS: row[headerMap['pos']] || '',
+                    CPT: cptCode,
+                    Modifiers: [row[headerMap['a']], row[headerMap['b']], row[headerMap['c']], row[headerMap['d']]].filter(val => val !== "" && val !== null).join(', '),
+                    Days_or_Units: row[headerMap['days or units']] || '',
+                    Charges: parseCurrency(row[headerMap['charges']]),
+                    Insurance_Payment: parseCurrency(row[headerMap['insurance payment']]),
+                    Patient_Payment: parseCurrency(row[headerMap['patient payment']]),
+                    Adjustment: parseCurrency(row[headerMap['adj.']]),
+                    Balance: parseCurrency(row[headerMap['balance']]),
+                };
+                data.push(serviceLine);
+            }
+        }
+        return data;
+    }
+    
+    function displayResults() {
+        resultsSection.classList.remove('hidden');
+        tableHeader.innerHTML = '';
+        tableBody.innerHTML = '';
+        
+        if (structuredData.length === 0) return;
+
+        const headers = Object.keys(structuredData[0]);
+        const headerRow = document.createElement('tr');
+        headers.forEach(headerText => {
+            const th = document.createElement('th');
+            th.scope = 'col';
+            th.className = 'px-6 py-3';
+            th.textContent = headerText.replace(/_/g, ' ');
+            headerRow.appendChild(th);
+        });
+        tableHeader.appendChild(headerRow);
+
+        const previewData = structuredData.slice(0, 50);
+        previewData.forEach(rowData => {
+            const tr = document.createElement('tr');
+            tr.className = 'bg-white border-b hover:bg-slate-50';
+            headers.forEach(header => {
+                const td = document.createElement('td');
+                td.className = 'px-6 py-4';
+                td.textContent = rowData[header];
+                tr.appendChild(td);
+            });
+            tableBody.appendChild(tr);
+        });
+    }
+
+    function downloadCSV() {
+        if (structuredData.length === 0) return;
+
+        const headers = Object.keys(structuredData[0]);
+        const csvRows = [headers.join(',')];
+
+        for (const row of structuredData) {
+            const values = headers.map(header => {
+                let cell = row[header] === undefined || row[header] === null ? '' : String(row[header]);
+                if (cell.includes(',') || cell.includes('"')) {
+                    cell = `"${cell.replace(/"/g, '""')}"`;
+                }
+                return cell;
+            });
+            csvRows.push(values.join(','));
+        }
+
+        const csvString = csvRows.join('\n');
+        const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+        
+        const link = document.createElement('a');
+        if (link.download !== undefined) {
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', 'structured_medical_report.csv');
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    }
+    
+    function resetUI() {
+        uploadedFile = null;
+        structuredData = [];
+        fileInput.value = ''; // This is key to fixing the re-upload bug
+        fileNameDisplay.textContent = '';
+        processButton.disabled = true;
+        
+        resultsSection.classList.add('hidden');
+        uploadSection.classList.remove('hidden');
+        loader.classList.add('hidden');
+        hideStatus();
+    }
+
+</script>
+</body>
+</html>
+
